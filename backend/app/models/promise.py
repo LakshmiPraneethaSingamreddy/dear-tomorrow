@@ -15,6 +15,7 @@ class Promise(Base):
     notes = Column(Text, nullable=True)
 
     due_date = Column(Date, nullable=True)
+    source_text = Column(Text, nullable=True)
 
     status = Column(String(20), nullable=False, default="open")
 

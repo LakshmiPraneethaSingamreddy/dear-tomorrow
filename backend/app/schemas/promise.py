@@ -10,6 +10,7 @@ class PromiseCreate(BaseModel):
     person: str | None = Field(default=None, max_length=150)
     notes: str | None = None
     due_date: date | None = None
+    source_text: str | None = None
 
 
 class PromiseUpdate(BaseModel):
@@ -18,6 +19,7 @@ class PromiseUpdate(BaseModel):
     notes: str | None = None
     due_date: date | None = None
     status: Literal["open", "completed", "cancelled"] | None = None
+    source_text: str | None = None
 
 
 class PromiseRead(BaseModel):
@@ -31,3 +33,4 @@ class PromiseRead(BaseModel):
     status: str
     created_at: datetime
     completed_at: datetime | None
+    source_text: str | None

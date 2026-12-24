@@ -12,6 +12,7 @@ class Activity(Base):
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     title = Column(String(255), nullable=False)
     notes = Column(Text, nullable=True)
+    source_text = Column(Text, nullable=True)
 
     occurred_on = Column(Date, nullable=False)
 

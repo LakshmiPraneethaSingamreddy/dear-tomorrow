@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.database import Base, engine
+from app.database import Base, engine, migrate_source_text
 from app import models
 from app.routes import promises, activities, capture
 
@@ -13,6 +13,7 @@ from app.routes import promises, activities, capture
 async def lifespan(app: FastAPI):
     # Startup: create database tables
     Base.metadata.create_all(bind=engine)
+    migrate_source_text()
 
     yield
 

@@ -248,58 +248,71 @@ function Layout() {
       notify('Could not update this promise. Please try again.')
     }
   }
-  async function save(item: Memory): Promise<boolean> {
-    try {
-      let savedMemory: Memory
+  
+  async function save(
+      item: Memory,
+      sourceText?: string
+    ): Promise<boolean> {
+      try {
+        let savedMemory: Memory
 
-      if (item.kind === 'promise') {
-        const payload = {
-          title: item.title.trim(),
-          person: item.person.trim() || null,
-          notes: item.notes.trim() || null,
-          due_date: item.date || null,
-          ...(item.id ? { status: item.done ? 'completed' as const : 'open' as const } : {}),
+        if (item.kind === 'promise') {
+          const payload = {
+            title: item.title.trim(),
+            person: item.person.trim() || null,
+            notes: item.notes.trim() || null,
+            due_date: item.date || null,
+            ...(sourceText !== undefined
+              ? { source_text: sourceText }
+              : {}),
+            ...(item.id
+              ? { status: item.done ? 'completed' as const : 'open' as const }
+              : {}),
+          }
+
+          const record = item.id
+            ? await updatePromise(item.id, payload)
+            : await createPromise(payload)
+
+          savedMemory = promiseToMemory(record)
+        } else {
+          const payload = {
+            title: item.title.trim(),
+            notes: item.notes.trim() || null,
+            occurred_on: item.date,
+            ...(sourceText !== undefined
+              ? { source_text: sourceText }
+              : {}),
+            ...getRecurrenceFields(item),
+          }
+
+          const record = item.id
+            ? await updateActivity(item.id, payload)
+            : await createActivity(payload)
+
+          savedMemory = activityToMemory(record)
         }
 
-        const record = item.id
-          ? await updatePromise(item.id, payload)
-          : await createPromise(payload)
+        setMemories(prev =>
+          item.id
+            ? prev.map(memory =>
+                memory.id === savedMemory.id ? savedMemory : memory
+              )
+            : [savedMemory, ...prev]
+        )
 
-        savedMemory = promiseToMemory(record)
-      } else {
-        const payload = {
-          title: item.title.trim(),
-          notes: item.notes.trim() || null,
-          occurred_on: item.date,
-          ...getRecurrenceFields(item),
-        }
+        panel?.onSaved?.()
+        setPanel(null)
+        notify(item.id ? 'Memory updated.' : 'Memory saved successfully!')
 
-        const record = item.id
-          ? await updateActivity(item.id, payload)
-          : await createActivity(payload)
-
-        savedMemory = activityToMemory(record)
+        return true
+      } catch (error) {
+        console.error('Failed to save memory:', error)
+        notify('Could not save memory. Please try again.')
+        return false
       }
-
-      setMemories(prev =>
-        item.id
-          ? prev.map(memory =>
-              memory.id === savedMemory.id ? savedMemory : memory
-            )
-          : [savedMemory, ...prev]
-      )
-
-      panel?.onSaved?.()
-      setPanel(null)
-      notify(item.id ? 'Memory updated.' : 'Memory saved successfully!')
-
-      return true
-    } catch (error) {
-      console.error('Failed to save memory:', error)
-      notify('Could not save memory. Please try again.')
-      return false
     }
-  }
+
   async function remove(item: Memory) {
     try {
       if (item.kind === 'promise') {
@@ -701,7 +714,7 @@ function LastDone() {
 }
 
 function Labeled({ name, children }: { name: string; children: ReactNode }) { return <label className="grid gap-1.5 text-sm font-extrabold">{name}{children}</label> }
-function MemoryDialog({ panel, close, save, remove }: { panel: Panel; close: () => void; save: (item: Memory) => Promise<boolean>; remove: (item: Memory) => void }) {
+function MemoryDialog({ panel, close, save, remove }: { panel: Panel; close: () => void; save: (item: Memory, sourceText?: string) => Promise<boolean>; remove: (item: Memory) => void }) {
   const { today, profile, open } = useMemory()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleField = useRef<HTMLInputElement>(null)
@@ -721,6 +734,7 @@ function MemoryDialog({ panel, close, save, remove }: { panel: Panel; close: () 
     el?.showModal()
     return () => { el?.close() }
   }, [])
+  
   function update(changes: Partial<Memory>) { setItem(p => ({ ...p, ...changes })) }
   async function submit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -741,7 +755,9 @@ function MemoryDialog({ panel, close, save, remove }: { panel: Panel; close: () 
       person: item.person.trim(),
       notes: item.notes.trim(),
       custom: item.custom.trim(),
-    })
+    },
+    mode === 'review' ? source : undefined
+  )
 
     if (!success) {
       setSaving(false)

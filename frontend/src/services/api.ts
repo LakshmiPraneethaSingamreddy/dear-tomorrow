@@ -1,3 +1,4 @@
+
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 
@@ -6,6 +7,7 @@ export type PromiseRecord = {
   title: string;
   person: string | null;
   notes: string | null;
+  source_text: string | null;
   due_date: string | null;
   status: 'open' | 'completed' | 'cancelled';
   created_at: string;
@@ -16,6 +18,7 @@ export type ActivityRecord = {
   id: string;
   title: string;
   notes: string | null;
+  source_text: string | null;
   occurred_on: string;
   recurrence_interval: number | null;
   recurrence_unit: string | null;
@@ -62,16 +65,19 @@ async function request<T>(
 
 // PROMISES
 
+type PromisePayload = {
+  title: string;
+  person?: string | null;
+  notes?: string | null;
+  source_text?: string | null;
+  due_date?: string | null;
+};
+
 export function getPromises() {
   return request<PromiseRecord[]>('/api/promises/');
 }
 
-export function createPromise(data: {
-  title: string;
-  person?: string | null;
-  notes?: string | null;
-  due_date?: string | null;
-}) {
+export function createPromise(data: PromisePayload) {
   return request<PromiseRecord>('/api/promises/', {
     method: 'POST',
     body: JSON.stringify(data),
@@ -80,13 +86,11 @@ export function createPromise(data: {
 
 export function updatePromise(
   id: string,
-  data: Partial<{
-    title: string;
-    person: string | null;
-    notes: string | null;
-    due_date: string | null;
-    status: 'open' | 'completed' | 'cancelled';
-  }>,
+  data: Partial<
+    PromisePayload & {
+      status: 'open' | 'completed' | 'cancelled';
+    }
+  >,
 ) {
   return request<PromiseRecord>(`/api/promises/${id}`, {
     method: 'PATCH',
@@ -102,18 +106,21 @@ export function deletePromise(id: string) {
 
 // ACTIVITIES
 
-export function getActivities() {
-  return request<ActivityRecord[]>('/api/activities/');
-}
-
-export function createActivity(data: {
+type ActivityPayload = {
   title: string;
   notes?: string | null;
+  source_text?: string | null;
   occurred_on: string;
   recurrence_interval?: number | null;
   recurrence_unit?: string | null;
   recurrence_label?: string | null;
-}) {
+};
+
+export function getActivities() {
+  return request<ActivityRecord[]>('/api/activities/');
+}
+
+export function createActivity(data: ActivityPayload) {
   return request<ActivityRecord>('/api/activities/', {
     method: 'POST',
     body: JSON.stringify(data),
@@ -122,14 +129,7 @@ export function createActivity(data: {
 
 export function updateActivity(
   id: string,
-  data: Partial<{
-    title: string;
-    notes: string | null;
-    occurred_on: string;
-    recurrence_interval: number | null;
-    recurrence_unit: string | null;
-    recurrence_label: string | null;
-  }>,
+  data: Partial<ActivityPayload>,
 ) {
   return request<ActivityRecord>(`/api/activities/${id}`, {
     method: 'PATCH',
