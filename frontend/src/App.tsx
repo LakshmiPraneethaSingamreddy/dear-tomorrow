@@ -21,7 +21,6 @@ import {
 import type {
   PromiseRecord,
   ActivityRecord,
-  CaptureInterpretation,
 } from './services/api'
 
 type Kind = 'promise' | 'activity'
@@ -137,9 +136,7 @@ const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rou
 const field = 'min-h-11 w-full rounded-[10px] border border-[#dbe3eb] bg-white px-3.5 py-2 text-sm text-ink placeholder:text-muted'
 const linkStyle = 'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg text-sm font-bold text-action hover:underline'
 
-function dateKey(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
 function fromKey(date: string) { return new Date(`${date}T12:00:00`) }
-function shift(date: string, days: number) { const d = fromKey(date); d.setDate(d.getDate() + days); return dateKey(d) }
 function dayDelta(date: string, today: string) { return Math.round((fromKey(date).getTime() - fromKey(today).getTime()) / 86400000) }
 function todayIn(timezone: string) { return new Intl.DateTimeFormat('sv-SE', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) }
 function displayDate(date: string, format = 'Friendly') {
@@ -157,80 +154,6 @@ function relative(date: string, today: string, format?: string) {
   return displayDate(date, format)
 }
 function blank(kind: Kind, date = ''): Memory { return { id: '', kind, title: '', person: '', date, notes: '', frequency: '', custom: '', done: false } }
-function seed(today: string): Memory[] {
-  const friday = (5 - fromKey(today).getDay() + 7) % 7 || 7
-  return [
-    { ...blank('promise', shift(today, 1)), id: 'p1', title: 'Send the gardening website', person: 'Sarah' },
-    { ...blank('promise', shift(today, friday === 1 ? 2 : friday)), id: 'p2', title: 'Share the project document', person: 'John' },
-    { ...blank('promise', shift(today, -2)), id: 'p3', title: 'Return the book', person: 'Emily' },
-    { ...blank('promise', shift(today, -3)), id: 'p4', title: 'Call Mom', done: true },
-    { ...blank('activity', today), id: 'a1', title: 'Changed bedsheets', icon: 'home' },
-    { ...blank('activity', shift(today, -1)), id: 'a2', title: 'Watered indoor plants', icon: 'plant', frequency: 'Weekly' },
-    { ...blank('activity', shift(today, -14)), id: 'a3', title: 'Cleaned refrigerator', icon: 'clean', frequency: 'Monthly' },
-    { ...blank('activity', shift(today, -22)), id: 'a4', title: 'Serviced car', icon: 'car' },
-  ]
-}
-const numberWords: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
-const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-const months = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
-const datePattern = new RegExp(`\\b(?:\\d{4}-\\d{2}-\\d{2}|(?:${months})\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|(?:in\\s+)?(?:\\d+|${Object.keys(numberWords).join('|')})\\s+(?:days?|weeks?|months?|years?)(?:\\s+ago)?|(?:last|next)\\s+(?:week|month|year)|(?:this\\s+)?weekend|(?:next\\s+|this\\s+|last\\s+)?(?:${weekdays.join('|')})|today|tomorrow|yesterday)\\b`, 'i')
-function interpretDate(text: string, today: string, kind: Kind) {
-  const word = text.toLowerCase()
-  if (word === 'today') return today
-  if (word === 'tomorrow') return shift(today, 1)
-  if (word === 'yesterday') return shift(today, -1)
-  const d = fromKey(today)
-  if (word.includes('weekend')) return shift(today, (6 - d.getDay() + 7) % 7)
-  const weekday = weekdays.findIndex(w => word.endsWith(w))
-  if (weekday >= 0) {
-    const past = word.startsWith('last') || (kind === 'activity' && !word.startsWith('next'))
-    const delta = past ? -((d.getDay() - weekday + 7) % 7 || (word.startsWith('last') ? 7 : 0)) : (weekday - d.getDay() + 7) % 7 || (word.startsWith('next') ? 7 : 0)
-    return shift(today, delta)
-  }
-  const relativeMatch = word.match(/^(?:(last|next|in)\s+)?(?:(\w+)\s+)?(day|week|month|year)s?(?:\s+(ago))?$/)
-  if (relativeMatch) {
-    const [, direction, count, unit, ago] = relativeMatch
-    const amount = (count ? numberWords[count] ?? Number(count) : 1) * (direction === 'last' || ago ? -1 : 1)
-    if (!Number.isFinite(amount)) return ''
-    if (unit === 'day' || unit === 'week') return shift(today, amount * (unit === 'week' ? 7 : 1))
-    const originalDay = d.getDate()
-    d.setDate(1)
-    d.setMonth(d.getMonth() + amount * (unit === 'year' ? 12 : 1))
-    d.setDate(Math.min(originalDay, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
-    return dateKey(d)
-  }
-  const clean = text.replace(/(\d)(st|nd|rd|th)\b/i, '$1')
-  const parsed = /^\d{4}-/.test(clean) ? fromKey(clean) : new Date(/\d{4}/.test(clean) ? clean : `${clean} ${d.getFullYear()}`)
-  if (!Number.isFinite(parsed.getTime())) return ''
-  if (!/\d{4}/.test(clean)) {
-    if (kind === 'promise' && dateKey(parsed) < today) parsed.setFullYear(parsed.getFullYear() + 1)
-    if (kind === 'activity' && dateKey(parsed) > today) parsed.setFullYear(parsed.getFullYear() - 1)
-  }
-  return dateKey(parsed)
-}
-function extract(input: string, today: string): Memory | null {
-  const normalized = input.trim().replace(/[’]/g, "'").replace(/[.!?]+$/, '')
-  if (!/^[^\n]*\p{L}+[^\n]*\s+[^\n]*\p{L}/u.test(normalized) || /^(hi there|hello there|good morning|thank you)$/i.test(normalized)) return null
-  const recurrence = normalized.match(/\b(?:every\s+(?:(?:\d+|\w+)\s+)?(?:day|week|month|year)s?|daily|weekly|monthly|yearly|annually)\b/i)
-  const withoutRecurrence = recurrence ? normalized.replace(recurrence[0], '') : normalized
-  const dateMatch = withoutRecurrence.match(datePattern)
-  const isPromise = /\b(?:promised|told|need to|have to|said i'd|i'll|i will|i should|i plan to|remind me to|must)\b/i.test(normalized) || (!recurrence && /\b(?:tomorrow|next)\b/i.test(dateMatch?.[0] ?? ''))
-  const kind = isPromise ? 'promise' : 'activity'
-  let text = withoutRecurrence
-  if (dateMatch) {
-    const index = text.indexOf(dateMatch[0])
-    if (index >= 0) text = text.slice(0, index).replace(/\s+(?:by|on|as of|before|at|due)\s*$/i, '') + text.slice(index + dateMatch[0].length)
-  }
-  const named = text.match(/^i\s+(?:promised|told)\s+(.+?)\s+(?:that\s+)?(?:i'd|i would|i'll|i will|to)\s+(.+)$/i)
-  let person = named?.[1] ?? ''
-  if (kind === 'promise' && !person) person = text.match(/\b(?:call|text|email|visit)\s+([A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+)*)\s*$/u)?.[1] ?? ''
-  text = (named?.[2] ?? text).trim().replace(/^(?:i\s+(?:said\s+i'd|promised\s+to|need\s+to|have\s+to|will|should|plan\s+to|must)|i'll|remind\s+me\s+to)\s+/i, '').replace(/^i\s+/i, '').replace(/^(?:last|usually|just|already|recently)\s+/i, '').replace(/\bmy\s+/gi, '').replace(/\s+/g, ' ').trim().replace(/[,;:-]+$/, '').trim()
-  if (!text) return null
-  const freq = recurrence?.[0].toLowerCase() ?? ''
-  const frequency = /^(every day|daily)$/.test(freq) ? 'Daily' : /^(every week|weekly)$/.test(freq) ? 'Weekly' : /^(every month|monthly)$/.test(freq) ? 'Monthly' : /^(every year|yearly|annually)$/.test(freq) ? 'Yearly' : freq ? 'Custom' : ''
-  const date = dateMatch ? interpretDate(dateMatch[0], today, kind) : kind === 'activity' && !frequency ? today : ''
-  return { ...blank(kind, date), title: text[0].toUpperCase() + text.slice(1), person, frequency: kind === 'activity' ? frequency : '', custom: frequency === 'Custom' ? freq : '' }
-}
 function status(item: Memory, today: string) { return item.done ? 'Completed' : item.date && item.date < today ? 'Overdue' : 'Upcoming' }
 function dueText(item: Memory, today: string, format: string) {
   if (!item.date) return 'No due date'
