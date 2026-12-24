@@ -1,6 +1,6 @@
 
 import os
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect,text 
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 DATABASE_URL = os.getenv(
@@ -64,4 +64,3 @@ def migrate_source_text():
                         "ADD COLUMN source_text TEXT"
                     )
                 )
-                
