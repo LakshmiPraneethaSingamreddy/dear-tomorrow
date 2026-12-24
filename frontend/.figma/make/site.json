@@ -1,0 +1,10 @@
+{
+  "description": "Capture promises and completed activities in natural language, then easily track commitments and remember when you last took care of everyday tasks.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
