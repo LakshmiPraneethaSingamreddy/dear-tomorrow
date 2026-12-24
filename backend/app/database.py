@@ -1,13 +1,36 @@
 
+import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
-from sqlalchemy import inspect, text
 
-DATABASE_URL = "sqlite:///./dear_tomorrow.db"
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "sqlite:///./dear_tomorrow.db"
+)
+
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace(
+        "postgres://",
+        "postgresql+psycopg://",
+        1
+    )
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = DATABASE_URL.replace(
+        "postgresql://",
+        "postgresql+psycopg://",
+        1
+    )
+
+connect_args = (
+    {"check_same_thread": False}
+    if DATABASE_URL.startswith("sqlite")
+    else {}
+)
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False}
+    connect_args=connect_args,
+    pool_pre_ping=True
 )
 
 SessionLocal = sessionmaker(
@@ -25,17 +48,3 @@ def get_db():
         yield db
     finally:
         db.close()
-
-
-def migrate_source_text():
-    with engine.begin() as connection:
-        for table in ("promises", "activities"):
-            columns = {
-                column["name"]
-                for column in inspect(connection).get_columns(table)
-            }
-
-            if "source_text" not in columns:
-                connection.execute(
-                    text(f"ALTER TABLE {table} ADD COLUMN source_text TEXT")
-                )
