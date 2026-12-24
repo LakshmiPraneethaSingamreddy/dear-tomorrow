@@ -48,3 +48,20 @@ def get_db():
         yield db
     finally:
         db.close()
+
+def migrate_source_text():
+    with engine.begin() as connection:
+        for table in ("promises", "activities"):
+            columns = {
+                column["name"]
+                for column in inspect(connection).get_columns(table)
+            }
+
+            if "source_text" not in columns:
+                connection.execute(
+                    text(
+                        f"ALTER TABLE {table} "
+                        "ADD COLUMN source_text TEXT"
+                    )
+                )
+                
