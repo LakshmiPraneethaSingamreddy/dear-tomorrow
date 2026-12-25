@@ -1,5 +1,6 @@
 
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,11 +27,15 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
-
+frontend_url = os.getenv(
+    "FRONTEND_URL",
+    "http://localhost:8443"
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        "https://dear-tomorrow-indol.vercel.app",
         "http://localhost:8443",
         "http://127.0.0.1:8443",
     ],
