@@ -29,6 +29,7 @@ app = FastAPI(
 )
 frontend_url = os.getenv(
     "FRONTEND_URL",
+    "https://dear-tomorrow-indol.vercel.app",
     "http://localhost:8443"
 )
 
